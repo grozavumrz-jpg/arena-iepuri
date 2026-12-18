@@ -1,4 +1,4 @@
-<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Arena Iepurilor · GROZAVU LIVE • Cursa din stadion</title><style>*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;height:100dvh;background:#050910;color:white;font-family:Arial,sans-serif}main{position:relative;width:min(56.25dvh,100vw);aspect-ratio:9/16;container-type:inline-size;overflow:hidden;user-select:none;background:linear-gradient(#1b3353,#546885 15%,#f3bb91 30%,#ffe4b2 40%,#503c36)}canvas{position:absolute;inset:0;width:100%;height:100%}#atmos{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 -18cqw 23cqw -14cqw #170f08ba}#error{position:absolute;bottom:15%;background:#7c2119}main::before{filter:saturate(.74) brightness(.93);content:"";position:absolute;inset:0 0 58% 0;background:linear-gradient(#04112d55,transparent 58%),url(stadium.png) center bottom / 100% 100% no-repeat}
+<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Arena Iepurilor · GROZAVU Sprint • Cursa din stadion</title><style>*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;height:100dvh;background:#050910;color:white;font-family:Arial,sans-serif}main{position:relative;width:min(56.25dvh,100vw);aspect-ratio:9/16;container-type:inline-size;overflow:hidden;user-select:none;background:linear-gradient(#1b3353,#546885 15%,#f3bb91 30%,#ffe4b2 40%,#503c36)}canvas{position:absolute;inset:0;width:100%;height:100%}#atmos{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 -18cqw 23cqw -14cqw #170f08ba}#error{position:absolute;bottom:15%;background:#7c2119}main::before{filter:saturate(.74) brightness(.93);content:"";position:absolute;inset:0 0 58% 0;background:linear-gradient(#04112d55,transparent 58%),url(stadium.png) center bottom / 100% 100% no-repeat}
 #atmos{background:linear-gradient(115deg,transparent 26%,#ffda8910 45%,transparent 60%),radial-gradient(ellipse at 50% 46%,transparent 48%,#10091c38)}
 </style><main><canvas></canvas><div id="atmos"></div><div id="error"></div></main><script>window.onerror=m=>{let e=document.getElementById("error");if(e)e.textContent=m};window.laneColors=["#e54e42","#f9cc32","#ed8e32","#188fcd","#973cd0","#26ac74","#367ad8","#df659b","#9c54d6","#00a6ac"];</script><script>
 /* Simulation in metres and seconds. Positive distances point towards the finish. */
@@ -9,7 +9,7 @@ globalThis.Race = class Race {
   this.runners=this.names.map((name,i)=>this.makeRunner(i+1,name,true))
  }
  makeRunner(lane,name,demo){
-  return {lane,name,demo,distance:0,score:0,speed:0,jump:0,boost:false,finished:false,seed:Math.random()*Math.PI*2,
+  return {tapUsed:false,tapUntil:0,auraUntil:0,lane,name,demo,distance:0,score:0,speed:0,jump:0,boost:false,finished:false,seed:Math.random()*Math.PI*2,
    trackUntil:0,trackSpeed:0,nextItem:12+((lane*3)%7),isPad:true}
  }
  start(){
@@ -43,7 +43,7 @@ globalThis.Race = class Race {
    for(const r of this.runners){if(!r.reserved)continue;
     let a=r.seed,drift=.34*Math.sin(t*.81+a)+.23*Math.sin(t*.47+2*a)+.68*Math.cos(t*.166+a)+.13*Math.sin(a*3);
     r.boost=r.trackUntil>t;
-    r.score+=h*(250/60+drift+(r.boost?r.trackSpeed:0));
+    r.score+=h*(250/60+drift+(t<r.tapUntil&&r.power ? .5 : 0)+(r.boost?r.trackSpeed:0));
 max=Math.max(max,r.score)
    }
    this.time=Math.round((this.time+h)*60)/60;
@@ -177,6 +177,9 @@ window.setupHUD = function setupHUD(race) {
 #raceHud .count{top:24%;left:31%;font:900 12cqw/1 Arial;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#ffda76;background:linear-gradient(#132a42f5,#071120f5);border:.34cqw solid #ffdc81;border-radius:3cqw;min-width:17cqw;text-align:center;padding:1.5cqw 2cqw;box-shadow:0 .6cqw 4cqw #07132270;text-shadow:0 .3cqw .8cqw #0a1020}
 #raceHud .count:empty{display:none}
 #raceHud .entry{font-size:2.35cqw}
+#raceHud .tag.charged{border-color:#baffff;box-shadow:0 0 .45cqw #fff,0 0 1.4cqw #38e4ff,0 0 2cqw #ad5fff;background:#1f1649ea}
+#raceHud .tag.turbo{border-color:#fff196;background:#482503ed;box-shadow:0 0 1.3cqw #ffb624}
+#raceHud .tag.turbo:after{content:"⚡";color:#ffdc55;margin-left:.2cqw}
 </style>
 <div class="pane leader"><div class="head">TOP 10 · CURSĂ 🏆</div><div class="list"></div></div>
 <div class="pane announce" hidden><small></small><span></span></div>
@@ -230,6 +233,8 @@ window.setupHUD = function setupHUD(race) {
         if(!tag.firstChild.textContent)tag.firstChild.textContent=r.lane;if(tag.lastChild.textContent!==r.name)tag.lastChild.textContent=r.name;
         tag.style.setProperty('--lane',colors[r.lane-1]);
         tag.classList.toggle('hot',!!r.boost);tag.classList.toggle('selected',race.focus===r.lane);
+        tag.classList.toggle('charged',r.auraUntil>now);
+        tag.classList.toggle('turbo',r.tapUntil>race.time&&!race.countdown&&race.phase==='run');
       });
     }
     const occupied=[];
@@ -270,7 +275,7 @@ float a=cos(angle),b=sin(angle);d=-q.z*a-q.y*b;
 gl_Position=vec4(q.x*2.33,(q.y*a-q.z*b)*1.665+.39*d,d*1.001-.16,d);
 vec3 N=normalize(n);float light=max(0.,dot(N,normalize(vec3(-.72,.8,-.25))));
 float edge=pow(1.-abs(dot(N,normalize(-q))),3.);
-col=c*(vec3(.57,.61,.69)+light*vec3(.61,.51,.31)+N.y*.086)+vec3(1.,.81,.46)*edge*light*.69;
+col=c*(vec3(.57,.61,.69)+light*vec3(.61,.51,.31)+N.y*.086)+vec3(1.,.81,.46)*edge*light*.69;if(n.y>2.)col=c;
 }`);
 shader(gl.FRAGMENT_SHADER,`
 in vec3 uvw;in vec3 col,world;in float d;out vec4 outColor;
@@ -713,6 +718,38 @@ for(let k=0;k<15;k++)if(bits[k]==='1')box(x+(m-(digits.length-1)*.5)*.352+(k%3-1
 let backdrop=upload(),creatures=mesh();
 const race=new Race(),hud=setupHUD(race);
 const options=new URLSearchParams(location.search);
+// Two tapered bands orbit in world coordinates, so the rabbit occludes their far side.
+const fx_ice=[.43,1,1],fx_violet=[.83,.56,1],fx_gold=[1,.72,.08],fx_spark=[1,1,.76];
+function effects(r,x,z,t,ms){
+ const charged=r.auraUntil>ms,fast=r.tapUntil>race.time&&!race.countdown&&race.phase==='run';
+ if(!charged&&!fast)return;
+ const y=(r.jump||0)*1.28;
+ function point(x,y,z,c){v(x,y,z,0,3,0,c)}
+ if(charged){
+ const fade=Math.min(1,(r.auraUntil-ms)/450);
+ for(let b=0;b<2;b++){
+  const c=b?fx_violet:fx_ice;
+  function edge(i,side){
+   let u=i/24,theta=(b?-1:1)*t*3+u*4.85+b*3.14;
+   point(x+.47*cos(theta),y+.22+.25*b+.13*sin(theta*2+t*3)+side*.024*u*fade,z+.88*sin(theta),c);
+  }
+  for(let i=0;i<24;i++){
+   edge(i,-1);edge(i,1);edge(i+1,1);edge(i,-1);edge(i+1,1);edge(i+1,-1)
+  }
+ }
+ for(let j=0;j<9;j++){
+  const f=(t*.76+j/9)%1,theta=j*2.4+t*1.6,X=x+.44*cos(theta),Z=z+.69*sin(theta),Y=y+.13+f*1.56,s=.037*sin(f*3.14159)*fade;
+  point(X-s,Y,Z,fx_ice);point(X,Y+s*2.5,Z,fx_spark);point(X+s,Y,Z,fx_ice);
+  point(X-s,Y,Z,fx_ice);point(X,Y-s*2.5,Z,fx_violet);point(X+s,Y,Z,fx_ice)
+ }
+ }
+ if(fast){
+ for(let side of [-1,1])for(let i=0;i<5;i++){
+  const f=(t*2.7+i*.23)%1,X=x+side*(.29+i*.038),Y=y+.13+i*.107,Z=z-.15-f*1.35;
+  point(X,Y-.031,Z,fx_gold);point(X,Y+.031,Z,fx_spark);point(X,Y,Z-.85*(1-f),fx_gold)
+ }
+ }
+}
 
 const booth=(()=>{
  const marks=[[0,2.513,5.001,9.187,11.388,13.756,16.858,19.088,21.083,23.116,25.639,28.178,31.529,33.439,35.796,38.875,40.647,42.672],
@@ -815,21 +852,40 @@ function avatar(d){
  return ''
 }
 function receive(m){
- if(m?.event!=='chat')return;
+ if(m?.event!=='chat'&&m?.event!=='like')return;
  const d=m.data,u=d?.uniqueId||d?.user?.uniqueId;
- if(typeof u!=='string'||!/^@?[a-zA-Z0-9_.]{1,64}$/.test(u)||typeof d.comment!=='string')return;
- const id=u.replace(/^@/,'').toLowerCase(),txt=d.comment.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
- if(txt!=='start'&&!/^(?:grozavu|cursa|intru|particip|inscrie-ma|ma inscriu|vreau sa particip|(?:intru|particip|vreau|vreau sa intr|ma inscriu) (?:in|la) cursa|vreau si eu|intru si eu|iepure|join)[!.]*$/.test(txt))return;
+ if(typeof u!=='string'||!/^@?[a-zA-Z0-9_.]{1,64}$/.test(u)||race.phase==='end')return;
  if(d.isTest||m.isTest||d.isSimulated||m.isSimulated)return;
+ const id=u.replace(/^@/,'').toLowerCase(),tap=m.event==='like';
+ if(tap&&!assigned.has(id))return;
+ if(!tap&&(typeof d.comment!=='string'||!d.comment.trim()))return;
  const key=String(d.msgId||d.common?.msgId||'0');
- if(key!=='0'){if(recent.has(key))return;recent.add(key);if(recent.size>512)recent.delete(recent.values().next().value)}
+ if(key!=='0'){const token=m.event+':'+id+':'+key;if(recent.has(token))return;recent.add(token);if(recent.size>512)recent.delete(recent.values().next().value)}
+ if(assigned.has(id)){
+  const r=race.runners.find(v=>v.reserved&&v.name.toLowerCase()==='@'+id);
+  if(!r)return;
+  if(tap){
+   if(race.phase!=='run'||race.countdown||r.tapUsed||Number(d.likeCount??1)<=0)return;
+   r.tapUsed=true;r.tapUntil=Math.min(60,race.time+3);r.power=!options.has('calm');
+  }else if(performance.now()>=r.auraUntil)r.auraUntil=performance.now()+6000;
+  return
+ }
+ const txt=d.comment.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+ if(txt!=='start'&&!/^(?:grozavu|cursa|intru|particip|inscrie-ma|ma inscriu|vreau sa particip|(?:intru|particip|vreau|vreau sa intr|ma inscriu) (?:in|la) cursa|vreau si eu|intru si eu|iepure|join)[!.]*$/.test(txt))return;
+
+
+
+
+
+
+
  if(txt==='start'){
   if(id!==host||race.phase!=='ready'||d.isHost===false||d.isBroadcaster===false)return;
   booth.cancel();race.start();lastT=performance.now()/1000;lastBottom=0;return true
  }
  if(race.phase==='end'||!race.countdown||assigned.has(id)||id===host)return;
  const r=race.runners[[4,5,3,6,2,7,1,8,0,9][assigned.size]];if(!r)return;
- assigned.add(id);lastBottom=0;r.name='@'+u.replace(/^@/,'');r.reserved=true;r.photo=avatar(d);return r.lane
+ assigned.add(id);lastBottom=0;r.name='@'+u.replace(/^@/,'');r.reserved=true;r.auraUntil=performance.now()+6000;r.photo=avatar(d);return r.lane
 }
 function connect(){
  clearTimeout(timer);
@@ -942,7 +998,7 @@ const instructions=pick('.how'),hint=pick('.notice em'),board=pick('.leader'),bo
  if(celebrate>=10){
   photo.onload=null;photo.removeAttribute('src');photo.hidden=true;cup.hidden=true;pick('.cup strong').textContent='';
   root.classList.remove('victory');race.reset();race.phase='ready';race.focus=0;race.winner=null;
-  for(const r of race.runners){r.photo='';r.reserved=false}
+  for(const r of race.runners){r.photo='';r.reserved=false;r.power=false;r.auraUntil=r.tapUntil=0;r.tapUsed=false}
   assigned.clear();wonAt=null;celebrate=0;lastBottom=0
  }
 }
@@ -1125,7 +1181,7 @@ const dance=race.winner?.lane===r.lane?celebrate:0;
 const beat=dance*Math.PI*4,turn=dance?(.38*sin(beat*.5)+Math.PI*2*Math.min(1,Math.max(0,(dance-4)/.95))):0;
 model={x,z,far:!dance&&(d>19||quality<.81||assigned.size>6&&quality<.98),dance,beat,cs:cos(turn),sn:sin(turn)};
 bunny(dance?{...r,dance:beat,jump:.23*Math.abs(sin(beat*.5))}:intro?{...r,distance:z,speed:race.countdown<=3?Math.abs(z/intro)/3:0}:r,x,z,t);
-model=null;pts.push({x:50+116.5*x/d,y:30.5+83.25*(cy-1.79-r.jump*1.28)/d});
+model=null;if(wonAt===null)effects(r,x,z,t,ms);pts.push({x:50+116.5*x/d,y:30.5+83.25*(cy-1.79-r.jump*1.28)/d});
 });
 if(count){upload(creatures,true);draw(creatures)}hud(pts);requestAnimationFrame(render)}
 requestAnimationFrame(render);
